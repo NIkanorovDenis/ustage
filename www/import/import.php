@@ -46,7 +46,17 @@ if (!empty($argv)) {
 
 }
 
-$import = new parserUS($getParser, $getType);
+try {
+	$import = new parserUS($getParser, $getType);
+} catch (Throwable $error) {
+	$message = 'Parser failed: ' . $error->getMessage();
+	if (defined('STDERR')) {
+		fwrite(STDERR, $message . PHP_EOL);
+	} else {
+		error_log($message);
+	}
+	exit(1);
+}
 
 class parserUS {
 
@@ -1285,6 +1295,15 @@ class parserUS {
 
 		$this->productsFromCatalog = $this->getProductsFromCatalog();
 		$this->productsFromParser  = $this->anzheeGetProductsFromSource();
+		if (empty($this->productsFromParser)) {
+			// Never treat a failed or empty supplier feed as a successful update.
+			// In particular, do not let the destructor process the whole catalogue
+			// as products missing from the source.
+			$this->productsToDeactivate = [];
+			$message = 'Anzhee source CSV is unavailable or contains no products.';
+			$this->tolog($this->logsError, $message, true);
+			throw new RuntimeException($message);
+		}
 
 		if (!empty($this->productsFromCatalog)) {
 
@@ -1408,7 +1427,7 @@ class parserUS {
 		$filenameAnzhee = 'https://backoffice24.ru:1010/anzhee-stock.csv';
 		$anzheePriceData = $this->getDataCurl($filenameAnzhee, 'html', [
 			'allow_expired_certificate' => true,
-			'pinned_public_key' => 'sha256//m2v4dKgl5u4PdC6BgP2OL0f6SZeEnTsB/eqxWOXg9P0=',
+			'pinned_public_key' => 'sha256//ExiD8gJheWl7Rq0ocHuCxzddeK9nwG6Vk8rsDewknoY=',
 		]);
 
 		if ($anzheePriceData) {
