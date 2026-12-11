@@ -1,4 +1,16 @@
 <?
+ob_start(static function ($html) {
+    if (http_response_code() !== 404) {
+        return $html;
+    }
+
+    return preg_replace(
+        '#<!-- ustage-breadcrumb-start -->.*?<!-- ustage-breadcrumb-end -->#s',
+        '',
+        $html
+    );
+});
+
 include_once($_SERVER['DOCUMENT_ROOT'].'/bitrix/modules/main/include/urlrewrite.php');
 
 CHTTP::SetStatus("404 Not Found");
