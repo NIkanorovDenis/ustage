@@ -224,7 +224,10 @@ $dynamicAreaReg->finishDynamicArea();
                     <?endif;?>
 					
                     <div class="bxr-cloud-all bxr-cloud-padding bxr-b20">
-                        <?if($APPLICATION->GetCurPage(true) != SITE_DIR.'index.php' && (!defined('ERROR_404') || ERROR_404 !== 'Y')){
+                        <?
+                        $is404Page = (defined('ERROR_404') && ERROR_404 === 'Y')
+                            || (defined('BX_URLREWRITE') && empty($_SERVER['REAL_FILE_PATH']));
+                        if($APPLICATION->GetCurPage(true) != SITE_DIR.'index.php' && !$is404Page){
                             $APPLICATION->IncludeComponent(
                                 "bitrix:breadcrumb", 
                                 "bxr_market2", 
@@ -291,7 +294,10 @@ $dynamicAreaReg->finishDynamicArea();
 						<div class="col-xl-<?=($bxmarket->getCoreData("xl_mode"))?10:12?> col-xs-12">
 					<?endif;?>
 
-					<?if ($APPLICATION->GetCurPage(true) != SITE_DIR.'index.php' && (!defined('ERROR_404') || ERROR_404 !== 'Y')):?>
+					<?
+					$is404Page = (defined('ERROR_404') && ERROR_404 === 'Y')
+						|| (defined('BX_URLREWRITE') && empty($_SERVER['REAL_FILE_PATH']));
+					if ($APPLICATION->GetCurPage(true) != SITE_DIR.'index.php' && !$is404Page):?>
 						<div class="bxr-cloud-all bxr-cloud-padding bxr-b20">
 							<?$APPLICATION->IncludeComponent(
 									"bitrix:breadcrumb", 
