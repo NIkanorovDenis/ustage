@@ -1,6 +1,9 @@
 <?
 ob_start(static function ($html) {
-    if (http_response_code() !== 404) {
+    $is404Response = (defined('ERROR_404') && ERROR_404 === 'Y')
+        || http_response_code() === 404;
+
+    if (!$is404Response) {
         return $html;
     }
 
