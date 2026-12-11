@@ -1,19 +1,4 @@
 <?
-ob_start(static function ($html) {
-    $is404Response = (defined('ERROR_404') && ERROR_404 === 'Y')
-        || http_response_code() === 404;
-
-    if (!$is404Response) {
-        return $html;
-    }
-
-    return preg_replace(
-        '#<!-- ustage-breadcrumb-start -->.*?<!-- ustage-breadcrumb-end -->#s',
-        '',
-        $html
-    );
-});
-
 include_once($_SERVER['DOCUMENT_ROOT'].'/bitrix/modules/main/include/urlrewrite.php');
 
 CHTTP::SetStatus("404 Not Found");

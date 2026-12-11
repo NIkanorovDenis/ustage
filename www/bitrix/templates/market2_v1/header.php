@@ -223,7 +223,6 @@ $dynamicAreaReg->finishDynamicArea();
                         <div class="bxr-b20 col-xs-12">
                     <?endif;?>
 					
-                    <!-- ustage-breadcrumb-start -->
                     <div class="bxr-cloud-all bxr-cloud-padding bxr-b20">
                         <?
                         $is404Page = (defined('ERROR_404') && ERROR_404 === 'Y')
@@ -242,7 +241,6 @@ $dynamicAreaReg->finishDynamicArea();
                             );
                         }?>
                     </div>
-                    <!-- ustage-breadcrumb-end -->
 					
                 <?else:?>
 				
@@ -300,7 +298,6 @@ $dynamicAreaReg->finishDynamicArea();
 					$is404Page = (defined('ERROR_404') && ERROR_404 === 'Y')
 						|| (defined('BX_URLREWRITE') && empty($_SERVER['REAL_FILE_PATH']));
 					if ($APPLICATION->GetCurPage(true) != SITE_DIR.'index.php' && !$is404Page):?>
-						<!-- ustage-breadcrumb-start -->
 						<div class="bxr-cloud-all bxr-cloud-padding bxr-b20">
 							<?$APPLICATION->IncludeComponent(
 									"bitrix:breadcrumb", 
@@ -315,7 +312,6 @@ $dynamicAreaReg->finishDynamicArea();
 								);
 							?>
 						</div>
-						<!-- ustage-breadcrumb-end -->
 					<?endif;?>
 					
 					<?if ($APPLICATION->GetCurPage(true) == SITE_DIR.'index.php'):?>

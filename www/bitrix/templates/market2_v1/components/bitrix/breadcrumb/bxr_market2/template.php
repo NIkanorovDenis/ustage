@@ -8,7 +8,10 @@ if(!defined("B_PROLOG_INCLUDED") || B_PROLOG_INCLUDED!==true)die();
 global $APPLICATION;
 
 //delayed function must return a string
-if(empty($arResult))
+// A single non-linked "Home" item is not a navigation chain. It is produced
+// for late 404 responses by the catch-all catalog route and must not emit
+// misleading BreadcrumbList structured data.
+if (count($arResult) <= 1)
 	return "";
 
 $strReturn = '';
