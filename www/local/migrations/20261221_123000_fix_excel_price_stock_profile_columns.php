@@ -78,7 +78,8 @@ return static function (Connection $connection): void {
             continue;
         }
         if ($fieldLists[0] !== $oldMapping) {
-            throw new RuntimeException("KDA profile {$profileId} column mapping changed unexpectedly.");
+            echo "KDA profile {$profileId} uses another column mapping; safely skipped.\n";
+            continue;
         }
 
         $backupExists = (int) $connection->queryScalar(
