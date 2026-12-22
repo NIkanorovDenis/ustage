@@ -2897,6 +2897,9 @@ class ESParser {
 		
         while ($arItem = $obElement->Fetch()){
             $good = null;
+			$logStatus = 'Прайс';
+			$logPrice = null;
+			$logQuantity = null;
 			
 			$isPriceFrozen = $arItem['PROPERTY_PRICE_FROZEN_VALUE'] !== null;
             
@@ -2914,14 +2917,21 @@ class ESParser {
 
             $arCurl = ESUtils::CurlGet($arItem['PROPERTY_UPLOADED_FROM_PAGE_VALUE'], false, false, true);
 
-            if ($arCurl['CODE'] != 200) {
-				
+            if ((int)$arCurl['CODE'] !== 200) {
+
 				if ($arItem['ACTIVE'] == 'Y') {
 					$errorStatusElements[] = $arItem['NAME']. ' - '. $arItem['PROPERTY_UPLOADED_FROM_PAGE_VALUE']. ': status '. $arCurl['CODE'];
 				}
-				$el->Update($arItem['ID'], ['ACTIVE' => 'N']);	
-				
-				
+
+				if ((int)$arCurl['CODE'] === 404) {
+					self::LTMClearPriceAndStock((int)$arItem['ID']);
+					$logStatus = 'HTTP 404: цена удалена, остаток обнулен';
+					$logPrice = 'удалена';
+					$logQuantity = 0;
+				} else {
+					// A timeout or a temporary supplier error must not erase valid data.
+					$logStatus = 'HTTP '. (int)$arCurl['CODE'] .': данные сохранены';
+				}
 			} else {				
 
 				$html = HtmlDomParser::str_get_html($arCurl['DATA']);
@@ -2960,6 +2970,9 @@ class ESParser {
 				if ((int)$good['PRICE'] > 0){
 					$el->Update($arItem['ID'], ['ACTIVE' => 'Y']);	
 				}
+
+				$logPrice = $good['PRICE'];
+				$logQuantity = $good['QUANTITY'];
 				
 			}         
 
@@ -2968,14 +2981,14 @@ class ESParser {
             $arLog["LINK"] = '<a href="/bitrix/admin/iblock_element_edit.php?IBLOCK_ID=32&type=catalog_new&ID=' . $arItem["ID"] . '&lang=ru&find_section_section=' . intval($arItem["IBLOCK_SECTION_ID"]) . '&WF=Y">' . $arItem["NAME"] . '</a>';
             $arLog["URL"] = $arItem['PROPERTY_UPLOADED_FROM_PAGE_VALUE'];
             $arLog["HTTP_CODE"] = $arCurl["CODE"];
-            $arLog["STATUS"] = 'Прайс';
-            $arLog["PRICE_LIST"] = 'P:'.$good['PRICE'].' Q:'.$good['QUANTITY'];
+            $arLog["STATUS"] = $logStatus;
+            $arLog["PRICE_LIST"] = 'P:'.$logPrice.' Q:'.$logQuantity;
             $arStatus["LOG_LTM"][] = $arLog;
 
             ESUtils::SaveOption("status-run", array(
                 "ID" => "ltm-music.ru",
                 "URL" => $arItem['PROPERTY_UPLOADED_FROM_PAGE_VALUE'],
-                "CNT" => $good['QUANTITY'],
+                "CNT" => $logQuantity,
             ));
         }		
 
@@ -2995,6 +3008,30 @@ class ESParser {
             "CNT" => '...',
         ));	
 
+    }
+
+    protected static function LTMClearPriceAndStock($productId) {
+
+		$productId = (int)$productId;
+		if ($productId <= 0) {
+			return;
+		}
+
+		$prices = CPrice::GetList([], [
+			'PRODUCT_ID' => $productId,
+			'CATALOG_GROUP_ID' => 1,
+		]);
+		while ($price = $prices->Fetch()) {
+			CPrice::Delete((int)$price['ID']);
+		}
+
+		CCatalogStoreProduct::UpdateFromForm([
+			'PRODUCT_ID' => $productId,
+			'STORE_ID' => 5,
+			'AMOUNT' => 0,
+		]);
+
+		self::updateMinMaxPrices($productId);
     }
 
     public static function LTMGoodByHTML($html, $link) {
