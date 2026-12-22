@@ -3,6 +3,7 @@
 require_once $_SERVER['DOCUMENT_ROOT'] . '/local/php_interface/cookie_consent.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/local/php_interface/last_modified.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/local/php_interface/marketing_consent.php';
+require_once $_SERVER['DOCUMENT_ROOT'] . '/local/php_interface/login_by_email.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/local/php_interface/utm.php';
 
 ustageUtmCapture();

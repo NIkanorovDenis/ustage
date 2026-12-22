@@ -1,6 +1,6 @@
 <?
 $MESS["AUTH_PLEASE_AUTH"] = "Пожалуйста, авторизуйтесь:";
-$MESS["AUTH_LOGIN_FIELD"] = "Логин";
+$MESS["AUTH_LOGIN_FIELD"] = "Логин или email";
 $MESS["AUTH_PASSWORD"] = "Пароль";
 $MESS["AUTH_REMEMBER_ME"] = "Запомнить меня";
 $MESS["AUTH_AUTHORIZE"] = "Войти";
