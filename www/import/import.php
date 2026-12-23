@@ -778,6 +778,7 @@ class parserUS {
 		}
 
 		$this->productsFromCatalog = $this->getProductsFromCatalog();
+		$activeProductUrls = $this->ltmGetActiveProductUrls();
 
 		$el = new CIBlockElement;
 
@@ -839,12 +840,101 @@ class parserUS {
 			}
 
 			if (!empty($productID)) {
+				$productUrl = $this->ltmNormalizeProductUrl($item['URL']);
+				if (
+					!empty($activeProductUrls)
+					&& !isset($activeProductUrls[$productUrl])
+					&& $this->ltmGetHttpStatus($item['URL']) === 404
+				) {
+					$this->ltmClearPriceAndStock($productID);
+					$this->productsUpdate[] = $productID;
+					$this->tolog(
+						$this->logs,
+						'LTM HTTP 404: price removed, stock reset - '. $productID .';'. $item['URL'] .';',
+						true
+					);
+					continue;
+				}
 
 				$this->updatePriceStore($productID, $article, $item['STORE'], $item['PRICE']);
 
 			}
 
 		}
+
+	}
+
+	private function ltmGetActiveProductUrls() {
+
+		$urls = [];
+		$sitemap = $this->getDataCurl(rtrim($this->domen, '/') .'/sitemap.xml');
+		if (empty($sitemap)) {
+			$this->tolog($this->logsError, 'LTM sitemap is unavailable; 404 checks skipped;', true);
+			return $urls;
+		}
+
+		libxml_use_internal_errors(true);
+		$xml = simplexml_load_string($sitemap, 'SimpleXMLElement', LIBXML_NOCDATA);
+		if (!$xml) {
+			$this->tolog($this->logsError, 'LTM sitemap XML parse error; 404 checks skipped;', true);
+			return $urls;
+		}
+
+		foreach ($xml->url as $urlNode) {
+			$url = $this->ltmNormalizeProductUrl((string)$urlNode->loc);
+			if (strpos(parse_url($url, PHP_URL_PATH), '/product/') === 0) {
+				$urls[$url] = true;
+			}
+		}
+
+		return $urls;
+
+	}
+
+	private function ltmNormalizeProductUrl($url) {
+
+		return rtrim(str_replace('http://', 'https://', trim((string)$url)), '/') .'/';
+
+	}
+
+	private function ltmGetHttpStatus($url) {
+
+		$ch = curl_init();
+		curl_setopt($ch, CURLOPT_NOBODY, true);
+		curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+		curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+		curl_setopt($ch, CURLOPT_URL, $url);
+		curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+		curl_setopt($ch, CURLOPT_MAXREDIRS, 3);
+		curl_exec($ch);
+		$httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+		curl_close($ch);
+
+		return $httpCode;
+
+	}
+
+	private function ltmClearPriceAndStock($productID) {
+
+		$productID = (int)$productID;
+		if ($productID <= 0) {
+			return;
+		}
+
+		$prices = CPrice::GetList([], [
+			'PRODUCT_ID' => $productID,
+			'CATALOG_GROUP_ID' => 1,
+		]);
+		while ($price = $prices->Fetch()) {
+			CPrice::Delete((int)$price['ID']);
+		}
+
+		$this->updateStore($productID, 0);
+		CIBlockElement::SetPropertyValuesEx($productID, self::IBLOCK_ID, [
+			'MINIMUM_PRICE' => 0,
+			'MAXIMUM_PRICE' => 0,
+		]);
 
 	}
 
