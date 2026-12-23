@@ -862,6 +862,101 @@ class parserUS {
 
 		}
 
+		$this->ltmClearMissingProducts($activeProductUrls);
+
+	}
+
+	private function ltmClearMissingProducts($activeProductUrls) {
+
+		if (empty($activeProductUrls)) {
+			return;
+		}
+
+		$productsToCheck = [];
+		foreach ($this->productsFromCatalog as $article => $product) {
+			if (isset($this->productsFromParser[$article]) || empty($product['ID']) || empty($product['PAGE'])) {
+				continue;
+			}
+
+			$productUrl = $this->ltmNormalizeProductUrl($product['PAGE']);
+			if (isset($activeProductUrls[$productUrl])) {
+				continue;
+			}
+			$productsToCheck[$product['PAGE']] = $product;
+		}
+
+		$httpStatuses = $this->ltmGetHttpStatuses(array_keys($productsToCheck));
+		foreach ($productsToCheck as $url => $product) {
+			if (($httpStatuses[$url] ?? 0) !== 404) {
+				continue;
+			}
+
+			$productID = (int)$product['ID'];
+			$this->ltmClearPriceAndStock($productID);
+			$this->productsUpdate[] = $productID;
+			$this->tolog(
+				$this->logs,
+				'LTM missing from price list, HTTP 404: price removed, stock reset - '. $productID .';'. $product['PAGE'] .';',
+				true
+			);
+		}
+
+	}
+
+	private function ltmGetHttpStatuses($urls, $concurrency = 20) {
+
+		$statuses = [];
+		$urls = array_values(array_unique(array_filter($urls)));
+		if (empty($urls)) {
+			return $statuses;
+		}
+
+		$multiHandle = curl_multi_init();
+		$handles = [];
+		$nextUrl = 0;
+		$concurrency = max(1, (int)$concurrency);
+
+		do {
+			while ($nextUrl < count($urls) && count($handles) < $concurrency) {
+				$url = $urls[$nextUrl++];
+				$handle = curl_init();
+				curl_setopt($handle, CURLOPT_NOBODY, true);
+				curl_setopt($handle, CURLOPT_RETURNTRANSFER, true);
+				curl_setopt($handle, CURLOPT_FOLLOWLOCATION, true);
+				curl_setopt($handle, CURLOPT_URL, $url);
+				curl_setopt($handle, CURLOPT_TIMEOUT, 15);
+				curl_setopt($handle, CURLOPT_CONNECTTIMEOUT, 10);
+				curl_setopt($handle, CURLOPT_MAXREDIRS, 3);
+				$key = is_object($handle) ? spl_object_id($handle) : (int)$handle;
+				$handles[$key] = ['handle' => $handle, 'url' => $url];
+				curl_multi_add_handle($multiHandle, $handle);
+			}
+
+			do {
+				$result = curl_multi_exec($multiHandle, $running);
+			} while ($result === CURLM_CALL_MULTI_PERFORM);
+
+			while ($info = curl_multi_info_read($multiHandle)) {
+				$handle = $info['handle'];
+				$key = is_object($handle) ? spl_object_id($handle) : (int)$handle;
+				if (isset($handles[$key])) {
+					$url = $handles[$key]['url'];
+					$statuses[$url] = (int)curl_getinfo($handle, CURLINFO_HTTP_CODE);
+					curl_multi_remove_handle($multiHandle, $handle);
+					curl_close($handle);
+					unset($handles[$key]);
+				}
+			}
+
+			if (($running > 0 || !empty($handles)) && $result === CURLM_OK) {
+				curl_multi_select($multiHandle, 1.0);
+			}
+		} while ($nextUrl < count($urls) || !empty($handles));
+
+		curl_multi_close($multiHandle);
+
+		return $statuses;
+
 	}
 
 	private function ltmGetActiveProductUrls() {
